@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ValidUAE — Corporate Compliance Dossier</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&family=JetBrains+Mono:wght@400;700&family=Tajawal:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+    <style>
+        /* ==========================================================================
+           CENTRALIZED STYLING & BRAND VARIABLES
+           ==========================================================================
+           Modify these values to update colors, branding, and typography scales globally.
+        */
+        :root {
+            --bg-cream: #FDFBF7;
+            --bg-dossier: #F4EFE6;
+            --ledger-green: #1C352D;
+            --ledger-green-light: #2A4D42;
+            --stamp-red: #A93226;
+            --stamp-red-light: rgba(169, 50, 38, 0.1);
+            --gold: #C5A059;
+            --border-color: #D5CBB5;
+            --text-dark: #2B2927;
+            --text-muted: #615E58;
+            
+            --font-heading: 'Fraunces', serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            --font-sans: 'Inter', sans-serif;
+        }
+
+        [dir="rtl"] {
+            --font-heading: 'Tajawal', sans-serif;
+            --font-sans: 'Tajawal', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-cream);
+            color: var(--text-dark);
+            font-family: var(--font-sans);
+            background-image: radial-gradient(var(--border-color) 0.75px, transparent 0.75px);
+            background-size: 24px 24px;
+        }
+
+        .font-heading { font-family: var(--font-heading); }
+        .font-mono { font-family: var(--font-mono); }
+
+        /* Official File Folder Styling Components */
+        .dossier-border {
+            border: 2px solid var(--ledger-green);
+            box-shadow: 4px 4px 0px 0px var(--ledger-green);
+        }
+        
+        .dossier-card {
+            background-color: var(--bg-dossier);
+            border: 1px solid var(--border-color);
+            position: relative;
+        }
+        
+        .dossier-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; height: 4px;
+            background-color: var(--ledger-green);
+        }
+
+        /* Animated "Approved / Filed" Rubber Stamp */
+        .rubber-stamp {
+            border: 4px double var(--stamp-red);
+            color: var(--stamp-red);
+            font-family: var(--font-heading);
+            text-transform: uppercase;
+            padding: 0.5rem 1.5rem;
+            font-weight: bold;
+            font-size: 2rem;
+            display: inline-block;
+            transform: rotate(-12deg);
+            opacity: 0;
+            animation: stampIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            animation-delay: 0.8s;
+            mix-blend-mode: multiply;
+            background: rgba(253, 251, 247, 0.8);
+        }
+        
+        [dir="rtl"] .rubber-stamp {
+            transform: rotate(12deg);
+        }
+
+        @keyframes stampIn {
+            0% { transform: scale(3) rotate(-45deg); opacity: 0; }
+            100% { transform: scale(1) rotate(-12deg); opacity: 0.85; }
+        }
+        
+        [dir="rtl"] @keyframes stampIn {
+            0% { transform: scale(3) rotate(45deg); opacity: 0; }
+            100% { transform: scale(1) rotate(12deg); opacity: 0.85; }
+        }
+
+        /* Language visibility rules toggle switch engine */
+        [lang-en] { display: inline; }
+        [lang-ar] { display: none; }
+
+        html[dir="rtl"] [lang-en] { display: none; }
+        html[dir="rtl"] [lang-ar] { display: inline; }
+        
+        /* Layout specific adjustments for blocks */
+        block-[lang-en] { display: block; }
+        html[dir="rtl"] block-[lang-en] { display: none; }
+        block-[lang-ar] { display: none; }
+        html[dir="rtl"] block-[lang-ar] { display: block; }
+
+        /* Excel Drag & Drop Dragover effects */
+        .drag-over {
+            background-color: rgba(28, 53, 45, 0.05) !important;
+            border-color: var(--ledger-green) !important;
+            border-style: dashed !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-[#C5A059]/30">
+
+    <header class="border-b-2 border-[#1C352D] bg-[#FDFBF7] sticky top-0 z-50 px-4 lg:px-8 py-4">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3 rtl:space-x-reverse">
+                <span class="font-mono bg-[#1C352D] text-[#FDFBF7] px-2 py-1 text-xs font-bold">V-UAE</span>
+                <span class="font-heading text-xl font-bold tracking-tight text-[#1C352D]">ValidUAE</span>
+            </div>
+            
+            <nav class="hidden md:flex items-center space-x-6 rtl:space-x-reverse font-mono text-xs font-bold text-[#1C352D]">
+                <a href="#clauses" class="hover:underline">
+                    <span lang-en="[ CLAUSES ]">─ CLAUSES ─</span>
+                    <span lang-ar="[ البنود ]">─ البنود ─</span>
+                </a>
+                <a href="#dossier-coverage" class="hover:underline">
+                    <span lang-en="[ DOCUMENTS ]">─ DOCUMENTS ─</span>
+                    <span lang-ar="[ الوثائق ]">─ الوثائق ─</span>
+                </a>
+                <a href="#excel-sandbox" class="hover:underline text-[#A93226]">
+                    <span lang-en="[ LIVE PARSER ]">─ LIVE PARSER ─</span>
+                    <span lang-ar="[ المعالج المباشر ]">─ المعالج المباشر ─</span>
+                </a>
+                <a href="#pricing" class="hover:underline">
+                    <span lang-en="[ TARIF ]">─ PRICING ─</span>
+                    <span lang-ar="[ الأسعار ]">─ الأسعار ─</span>
+                </a>
+            </nav>
+
+            <div>
+                <button id="langToggle" class="font-mono text-xs font-bold border border-[#1C352D] px-3 py-1.5 hover:bg-[#1C352D] hover:text-[#FDFBF7] transition-colors cursor-pointer bg-[#F4EFE6] shadow-[2px_2px_0px_0px_rgba(28,53,45,1)]">
+                    <span lang-en="العربية (AR)">العربية (AR)</span>
+                    <span lang-ar="English (EN)">English (EN)</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow">
+        
+        <section class="max-w-7xl mx-auto px-4 lg:px-8 py-12 lg:py-20 border-b border-[#D5CBB5]">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+                
+                <div class="lg:col-span-6 space-y-6">
+                    <div class="inline-block font-mono text-xs bg-[#A93226]/10 text-[#A93226] px-3 py-1 border border-[#A93226]/30">
+                        <span lang-en="REGULATORY COMPLIANCE SYSTEM // SYSTEM-REF: 004-AE">REGULATORY COMPLIANCE SYSTEM // SYSTEM-REF: 004-AE</span>
+                        <span lang-ar="نظام الامتثال التنظيمي // المرجع: 004-AE">نظام الامتثال التنظيمي // المرجع: 004-AE</span>
+                    </div>
+                    
+                    <h1 class="font-heading text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#1C352D] leading-[1.1]">
+                        <span block-lang-en>Corporate expiration tracking, automated by archive experts.</span>
+                        <span block-lang-ar>تتبع انتهاء صلاحية الشركات، مؤتمت بواسطة خبراء الأرشيف.</span>
+                    </h1>
+                    
+                    <p class="text-base sm:text-lg text-[#615E58] max-w-xl leading-relaxed">
+                        <span lang-en="No tracking oversights. ValidUAE maps trade licenses, establishment cards, visas, and IDs into an immutable digital record ledger. Instant warning triggers issued via WhatsApp before expiration fines accrue.">بلا هفوات تتبع. يقوم ValidUAE برسم الرخص التجارية، وبطاقات المنشأة، والتأشيرات، والهويات في سجل رقمي ثابت. تنبيهات فورية عبر الواتساب قبل تراكم غرامات المخالفات.</span>
+                    </p>
+
+                    <div class="pt-4 flex flex-col sm:flex-row gap-4 font-mono text-xs">
+                        <a href="#onboarding" class="bg-[#1C352D] text-[#FDFBF7] text-center px-6 py-4 font-bold border-2 border-[#1C352D] shadow-[4px_4px_0px_0px_#C5A059] hover:translate-y-0.5 hover:shadow-[2px_2px_0px_0px_#C5A059] transition-all">
+                            <span lang-en="FILE INITIAL CASE DOSSIER ➔">FILE INITIAL CASE DOSSIER ➔</span>
+                            <span lang-ar="قم بإنشاء ملف القضية الأولي ➔">قم بإنشاء ملف القضية الأولي ➔</span>
+                        </a>
+                        <a href="#excel-sandbox" class="border-2 border-[#1C352D] text-[#1C352D] text-center px-6 py-4 font-bold bg-[#F4EFE6] hover:bg-[#1C352D]/5 transition-colors">
+                            <span lang-en="TEST LIVE EXCEL PARSER ⬇">TEST LIVE EXCEL PARSER ⬇</span>
+                            <span lang-ar="اختبر معالج إكسيل المباشر ⬇">اختبر معالج إكسيل المباشر ⬇</span>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-6">
+                    <div class="bg-[#F4EFE6] border-2 border-[#1C352D] p-4 sm:p-6 shadow-[8px_8px_0px_0px_rgba(28,53,45,1)] relative overflow-hidden">
+                        
+                        <div class="absolute top-0 right-0 bg-[#C5A059] text-[#1C352D] font-mono text-[10px] font-bold px-4 py-1 uppercase tracking-wider transform translate-x-8 translate-y-3 rotate-45 [html[dir='rtl']_&]:left-0 [html[dir='rtl']_&]:right-auto [html[dir='rtl']_&]:-translate-x-8 [html[dir='rtl']_&]:-rotate-45">
+                            TOP SECRET
+                        </div>
+
+                        <div class="absolute top-1/3 left-1/4 sm:left-1/3 z-20 pointer-events-none">
+                            <div class="rubber-stamp">
+                                <span lang-en="FILED / APPROVED">FILED / APPROVED</span>
+                                <span lang-ar="تم التدقيق والحفظ">تم التدقيق والحفظ</span>
+                            </div>
+                        </div>
+
+                        <div class="border-b border-[#D5CBB5] pb-4 mb-4 flex justify-between items-start font-mono text-[11px] text-[#615E58]">
+                            <div>
+                                <p class="font-bold text-[#1C352D]" lang-en="DOSSIER RECORD: #DXB-9982-CL">DOSSIER RECORD: #DXB-9982-CL</p>
+                                <p lang-en="LOCATION: DUBAI HUB // REGULATORY DEPT">LOCATION: DUBAI HUB // REGULATORY DEPT</p>
+                            </div>
+                            <div class="text-right rtl:text-left">
+                                <p class="font-bold text-[#A93226]" lang-en="STATUS: HIGH CRITICAL">STATUS: HIGH CRITICAL</p>
+                                <p lang-en="UPDATED: 17-JUN-2026">UPDATED: 17-JUN-2026</p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-3 font-mono text-xs">
+                            
+                            <div class="p-3 bg-[#FDFBF7] border-l-4 border-[#A93226] border-t border-r border-b border-[#D5CBB5]">
+                                <div class="flex justify-between items-center mb-1">
+                                    <span class="font-bold text-[#1C352D]" lang-en="Dubai Trade License">Dubai Trade License</span>
+                                    <span class="font-bold text-[#A93226]" lang-ar="دبي للرخص التجارية">دبي للرخص التجارية</span>
+                                    <span class="bg-[#A93226]/10 text-[#A93226] text-[10px] px-1.5 py-0.5 font-bold" lang-en="EXPIRED">EXPIRED</span>
+                                    <span class="bg-[#A93226]/10 text-[#A93226] text-[10px] px-1.5 py-0.5 font-bold" lang-ar="منتهية">منتهية</span>
+                                </div>
+                                <div class="flex justify-between text-[#615E58] text-[11px]">
+                                    <span lang-en="REF: TL-99210-X">REF: TL-99210-X</span>
+                                    <span>EXP: 02-MAY-2026</span>
+                                </div>
+                            </div>
+
+                            <div class="p-3 bg-[#FDFBF7] border-l-4 border-[#C5A059] border-t border-r border-b border-[#D5CBB5]">
+                                <div class="flex justify-between items-center mb-1">
+                                    <span class="font-bold text-[#1C352D]" lang-en="Establishment Card">Establishment Card</span>
+                                    <span class="font-bold text-[#A93226]" lang-ar="بطاقة المنشأة">بطاقة المنشأة</span>
+                                    <span class="bg-[#C5A059]/20 text-[#966E2E] text-[10px] px-1.5 py-0.5 font-bold" lang-en="RENEWAL DUE">RENEWAL DUE</span>
+                                    <span class="bg-[#C5A059]/20 text-[#966E2E] text-[10px] px-1.5 py-0.5 font-bold" lang-ar="يستحق التجديد">يستحق التجديد</span>
+                                </div>
+                                <div class="flex justify-between text-[#615E58] text-[11px]">
+                                    <span lang-en="REF: EC-7718-A">REF: EC-7718-A</span>
+                                    <span>EXP: 30-JUN-2026</span>
+                                </div>
+                                <div class="mt-2 text-[10px] bg-[#C5A059]/10 text-[#966E2E] p-1 border border-[#C5A059]/30 flex items-center gap-1.5">
+                                    <span>💬</span>
+                                    <span lang-en="WhatsApp Warning Broadcast dispatched (T-Minus 14 Days)">WhatsApp Warning Broadcast dispatched (T-Minus 14 Days)</span>
+                                    <span lang-ar="تم إرسال تنبيه عبر الواتساب (متبقي ١٤ يوماً)">تم إرسال تنبيه عبر الواتساب (متبقي ١٤ يوماً)</span>
+                                </div>
+                            </div>
+
+                            <div class="p-3 bg-[#FDFBF7] border-l-4 border-[#1C352D] border-t border-r border-b border-[#D5CBB5]">
+                                <div class="flex justify-between items-center mb-1">
+                                    <span class="font-bold text-[#1C352D]" lang-en="CEO Emirates ID">CEO Emirates ID</span>
+                                    <span class="font-bold text-[#A93226]" lang-ar="الهوية الإمارتية للمدير التنفيذي">الهوية الإمارتية للمدير التنفيذي</span>
+                                    <span class="bg-[#1C352D]/10 text-[#1C352D] text-[10px] px-1.5 py-0.5 font-bold" lang-en="SECURE">SECURE</span>
+                                    <span class="bg-[#1C352D]/10 text-[#1C352D] text-[10px] px-1.5 py-0.5 font-bold" lang-ar="آمن">آمن</span>
+                                </div>
+                                <div class="flex justify-between text-[#615E58] text-[11px]">
+                                    <span lang-en="REF: EID-784-1990-XXXX">REF: EID-784-1990-XXXX</span>
+                                    <span>EXP: 14-DEC-2028</span>
+                                </div>
+                            </div>
+
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <section id="clauses" class="max-w-7xl mx-auto px-4 lg:px-8 py-16 border-b border-[#D5CBB5]">
+            <div class="mb-12">
+                <span class="font-mono text-xs uppercase tracking-widest text-[#C5A059] font-bold" lang-en="Section II // Operational Rules">Section II // Operational Rules</span>
+                <span class="font-mono text-xs uppercase tracking-widest text-[#C5A059] font-bold" lang-ar="القسم الثاني // القواعد التشغيلية">القسم الثاني // القواعد التشغيلية</span>
+                <h2 class="font-heading text-3xl font-bold text-[#1C352D] mt-2" lang-en="Compliance Framework Blueprint">Compliance Framework Blueprint</h2>
+                <h2 class="font-heading text-3xl font-bold text-[#1C352D] mt-2" lang-ar="مخطط إطار الامتثال">مخطط إطار الامتثال</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                
+                <div class="dossier-card p-6">
+                    <span class="font-mono text-xs font-bold text-[#C5A059]">CL. 01 // IMMUTABLE RECORDS</span>
+                    <h3 class="font-heading text-xl font-bold text-[#1C352D] mt-2 mb-3" lang-en="Unified Record Ledger">Unified Record Ledger</h3>
+                    <h3 class="font-heading text-xl font-bold text-[#1C352D] mt-2 mb-3" lang-ar="سجل موحد للوثائق">سجل موحد للوثائق</h3>
+                    <p class="text-sm text-[#615E58] leading-relaxed" lang-en="Every trade license and corporate document is maintained in a single tracking view, removing cross-department descriptive silos.">يتم الاحتفاظ بكل رخصة تجارية ووثيقة مؤسسية في عرض تتبع موحد، مما يزيل صوامع البيانات بين الإدارات.</p>
+                </div>
+
+                <div class="dossier-card p-6">
+                    <span class="font-mono text-xs font-bold text-[#C5A059]">CL. 02 // REALTIME DISPATCH</span>
+                    <h3 class="font-heading text-xl font-bold text-[#1C352D] mt-2 mb-3" lang-en="Direct WhatsApp Channels">Direct WhatsApp Channels</h3>
+                    <h3 class="font-heading text-xl font-bold text-[#1C352D] mt-2 mb-3" lang-ar="قنوات واتساب المباشرة">قنوات واتساب المباشرة</h3>
+                    <p class="text-sm text-[#615E58] leading-relaxed" lang-en="No email noise. Escalated alerts route directly to designated compliance managers via secure WhatsApp webhooks before liabilities trigger.">لا تشويش رسائل البريد الإلكتروني. تتوجه التنبيهات مباشرة لمدراء الامتثال عبر خوادم واتساب آمنة قبل تفعيل المخالفات.</p>
+                </div>
+
+                <div class="dossier-card p-6">
+                    <span class="font-mono text-xs font-bold text-[#C5A059]">CL. 03 // GRACE PERIOD WINDOWS</span>
+                    <h3 class="font-heading text-xl font-bold text-[#1C352D] mt-2 mb-3" lang-en="Tiered Expiry Timelines">Tiered Expiry Timelines</h3>
+                    <h3 class="font-heading text-xl font-bold text-[#1C352D] mt-2 mb-3" lang-ar="جداول زمنية متدرجة">جداول زمنية متدرجة</h3>
+                    <p class="text-sm text-[#615E58] leading-relaxed" lang-en="Automated countdown sequences initiate at T-Minus 90, 60, 30, and 7 days. Escalation adapts dynamically to administrative difficulty.">تبدأ سلاسل التنازل التلقائية عند ٩٠ و ٦٠ و ٣٠ و ٧ أيام قبل الانتهاء. يتكيف التصعيد ديناميكياً مع صعوبة الإجراءات المعنية.</p>
+                </div>
+
+                <div class="dossier-card p-6">
+                    <span class="font-mono text-xs font-bold text-[#C5A059]">CL. 04 // IDENTITY IDENTITY MONITORING</span>
+                    <h3 class="font-heading text-xl font-bold text-[#1C352D] mt-2 mb-3" lang-en="Emirates ID Ledger Sync">Emirates ID Ledger Sync</h3>
+                    <h3 class="font-heading text-xl font-bold text-[#1C352D] mt-2 mb-3" lang-ar="مزامنة سجل الهوية الإماراتية">مزامنة سجل الهوية الإماراتية</h3>
+                    <p class="text-sm text-[#615E58] leading-relaxed" lang-en="Maintains executive records alongside physical workforce labor files, maintaining state compliance clarity automatically.">يحافظ على سجلات التنفيذيين جنباً إلى جنب مع ملفات العمالة الميدانية، لضمان وضوح الامتثال الحكومي بشكل تلقائي.</p>
+                </div>
+
+                <div class="dossier-card p-6">
+                    <span class="font-mono text-xs font-bold text-[#C5A059]">CL. 05 // LABOUR PROTECTION</span>
+                    <h3 class="Establishment Card Tracker" lang-en="Establishment Access Verification">Establishment Access Verification</h3>
+                    <h3 class="Establishment Card Tracker" lang-ar="التحقق من بطاقة المنشأة">التحقق من بطاقة المنشأة</h3>
+                    <p class="text-sm text-[#615E58] leading-relaxed" lang-en="Continuous structural cross-checking preserves your standing inside Ministry of Human Resources & Emiratisation frameworks.">الفحص المتقاطع والمستمر يحافظ على مكانة منشأتك وضمان توافقها الكامل مع أطر وزارة الموارد البشرية والتوطين.</p>
+                </div>
+
+                <div class="dossier-card p-6">
+                    <span class="font-mono text-xs font-bold text-[#C5A059]">CL. 06 // AUDIT READINESS</span>
+                    <h3 class="font-heading text-xl font-bold text-[#1C352D] mt-2 mb-3" lang-en="One-Click Ledger Prints">One-Click Ledger Prints</h3>
+                    <h3 class="font-heading text-xl font-bold text-[#1C352D] mt-2 mb-3" lang-ar="طباعة السجل بنقرة واحدة">طباعة السجل بنقرة واحدة</h3>
+                    <p class="text-sm text-[#615E58] leading-relaxed" lang-en="Generate comprehensive regulatory standing reviews instantly during official legal inspection cycles or investor validation.">قم بتوليد مراجعات شاملة للموقف التنظيمي فوراً أثناء دورات التفتيش القانونية الرسمية أو عمليات التحقق للمستثمرين.</p>
+                </div>
+
+            </div>
+        </section>
+
+        <section id="dossier-coverage" class="max-w-7xl mx-auto px-4 lg:px-8 py-16 bg-[#F4EFE6]/50 border-b border-[#D5CBB5]">
+            <div class="mb-12 text-center">
+                <span class="font-mono text-xs uppercase tracking-widest text-[#1C352D] font-bold" lang-en="ARCHIVE CATEGORIES // TRACKED FORM FACTORS">ARCHIVE CATEGORIES // TRACKED FORM FACTORS</span>
+                <span class="font-mono text-xs uppercase tracking-widest text-[#1C352D] font-bold" lang-ar="فئات الأرشيف // النماذج المتتبعة">فئات الأرشيف // النماذج المتتبعة</span>
+                <h2 class="font-heading text-3xl font-bold text-[#1C352D] mt-2" lang-en="Monitored Corporate Instrument Classes">Monitored Corporate Instrument Classes</h2>
+                <h2 class="font-heading text-3xl font-bold text-[#1C352D] mt-2" lang-ar="فئات الأدوات المؤسسية المراقبة">فئات الأدوات المؤسسية المراقبة</h2>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                
+                <div class="border border-[#D5CBB5] bg-[#FDFBF7] p-5 shadow-sm relative">
+                    <div class="w-8 h-8 rounded-full bg-[#1C352D]/10 flex items-center justify-center font-mono text-xs text-[#1C352D] font-bold mb-4">01</div>
+                    <h4 class="font-heading text-lg font-bold text-[#1C352D] mb-1" lang-en="Trade Licenses">Trade Licenses</h4>
+                    <h4 class="font-heading text-lg font-bold text-[#1C352D] mb-1" lang-ar="الرخص التجارية">الرخص التجارية</h4>
+                    <p class="font-mono text-[11px] text-[#C5A059] uppercase mb-3">DED / Freezone Assets</p>
+                    <p class="text-xs text-[#615E58]" lang-en="Covers Mainland Economic Departments and all global Free Zone Authorities operations inside UAE boundaries.">تغطي دوائر التنمية الاقتصادية في البر الرئيسي وجميع سلطات المناطق الحرة داخل حدود دولة الإمارات.</p>
+                </div>
+
+                <div class="border border-[#D5CBB5] bg-[#FDFBF7] p-5 shadow-sm relative">
+                    <div class="w-8 h-8 rounded-full bg-[#1C352D]/10 flex items-center justify-center font-mono text-xs text-[#1C352D] font-bold mb-4">02</div>
+                    <h4 class="font-heading text-lg font-bold text-[#1C352D] mb-1" lang-en="Establishment Cards">Establishment Cards</h4>
+                    <h4 class="font-heading text-lg font-bold text-[#1C352D] mb-1" lang-ar="بطاقات المنشأة">بطاقات المنشأة</h4>
+                    <p class="font-mono text-[11px] text-[#C5A059] uppercase mb-3">GDRFA / MoHRE Files</p>
+                    <p class="text-xs text-[#615E58]" lang-en="Monitors core agency hiring keys to eliminate workflow bans or security clearing processing blockages.">يراقب مفاتيح التوظيف الأساسية للوكالة للقضاء على حظر سير العمل أو معوقات التخليص الأمني.</p>
+                </div>
+
+                <div class="border border-[#D5CBB5] bg-[#FDFBF7] p-5 shadow-sm relative">
+                    <div class="w-8 h-8 rounded-full bg-[#1C352D]/10 flex items-center justify-center font-mono text-xs text-[#1C352D] font-bold mb-4">03</div>
+                    <h4 class="font-heading text-lg font-bold text-[#1C352D] mb-1" lang-en="Emirates ID Records">Emirates ID Records</h4>
+                    <h4 class="font-heading text-lg font-bold text-[#1C352D] mb-1" lang-ar="سجلات الهوية الإماراتية">سجلات الهوية الإماراتية</h4>
+                    <p class="font-mono text-[11px] text-[#C5A059] uppercase mb-3">ICP National Registry</p>
+                    <p class="text-xs text-[#615E58]" lang-en="Tracks residency instruments for executive leaders, sponsors, partners, and active payroll workers.">يتتبع وثائق الإقامة للقادة التنفيذيين والكفلاء والشركاء والموظفين النشطين في كشوف المرتبات.</p>
+                </div>
+
+                <div class="border border-[#D5CBB5] bg-[#FDFBF7] p-5 shadow-sm relative">
+                    <div class="w-8 h-8 rounded-full bg-[#1C352D]/10 flex items-center justify-center font-mono text-xs text-[#1C352D] font-bold mb-4">04</div>
+                    <h4 class="font-heading text-lg font-bold text-[#1C352D] mb-1" lang-en="Work Visas">Work Visas</h4>
+                    <h4 class="font-heading text-lg font-bold text-[#1C352D] mb-1" lang-ar="تأشيرات العمل">تأشيرات العمل / الإقامات</h4>
+                    <p class="font-mono text-[11px] text-[#C5A059] uppercase mb-3">Immigration Clearances</p>
+                    <p class="text-xs text-[#615E58]" lang-en="Monitors entry permits, residence statuses, and health insurance dependencies mapped directly to labor files.">يراقب أذونات الدخول، وحالات الإقامة، والتبعيّات الطبية للتأمين الصحي المرتبطة مباشرة بملفات العمل.</p>
+                </div>
+
+            </div>
+
+            <div class="mt-8 border border-l-4 border-l-[#A93226] border-[#D5CBB5] bg-[#FDFBF7] p-6 max-w-3xl mx-auto font-mono">
+                <div class="flex justify-between items-start flex-wrap gap-2">
+                    <span class="text-xs font-bold text-[#A93226]">CL. 07 // MASS REGULATORY DATA SINK [ NEW FEATURE ]</span>
+                    <span class="text-[10px] bg-[#A93226] text-white px-1">STABLE ENGINE v1.2</span>
+                </div>
+                <h4 class="font-heading text-xl font-bold text-[#1C352D] mt-2 mb-2" lang-en="Zero-Entry Bulk Archive Uploads">Zero-Entry Bulk Archive Uploads</h4>
+                <h4 class="font-heading text-xl font-bold text-[#1C352D] mt-2 mb-2" lang-ar="رفع الأرشيف الجماعي بدون إدخال يدوي">رفع الأرشيف الجماعي بدون إدخال يدوي</h4>
+                <p class="text-xs text-[#615E58] leading-relaxed" lang-en="Drop any legacy spreadsheet into the sandbox down below. The underlying parsing logic isolates expirations instantly, assigning dynamic threat vectors in-browser with zero external network exposures.">ألقِ أي جدول بيانات قديم في منصة المعالجة أدناه. تعزل منطق المعالجة المدمج التواريخ فوراً، مع تحديد مستويات الخطورة داخل المتصفح بالكامل ودون أي تسريب للشبكة الخارجية.</p>
+            </div>
+        </section>
+
+        <section id="excel-sandbox" class="max-w-7xl mx-auto px-4 lg:px-8 py-16 border-b border-[#D5CBB5]">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                
+                <div class="lg:col-span-5 space-y-6">
+                    <div>
+                        <span class="font-mono text-xs uppercase text-[#C5A059] font-bold" lang-en="SANDBOX VERIFICATION LAB">SANDBOX VERIFICATION LAB</span>
+                        <span class="font-mono text-xs uppercase text-[#C5A059] font-bold" lang-ar="مختبر التحقق التجريبي">مختبر التحقق التجريبي</span>
+                        <h2 class="font-heading text-3xl font-bold text-[#1C352D]" lang-en="Execute Client-Side Bulk Import">Execute Client-Side Bulk Import</h2>
+                        <h2 class="font-heading text-3xl font-bold text-[#1C352D]" lang-ar="تنفيذ الاستيراد الجماعي الفوري">تنفيذ الاستيراد الجماعي الفوري</h2>
+                        <p class="text-xs text-[#615E58] mt-2" lang-en="Drop an existing tracking file. Rows parse live. Status classification occurs automatically using client calculations.">اسحب ملف التتبع الحالي الخاص بك. يتم تحليل الصفوف مباشرة وتصنيف الحالة تلقائياً باستخدام حسابات العميل المباشرة.</p>
+                    </div>
+
+                    <div id="dropZone" class="border-2 border-dashed border-[#D5CBB5] bg-[#F4EFE6] p-8 text-center transition-all cursor-pointer select-none">
+                        <div class="space-y-3">
+                            <div class="text-4xl">📁</div>
+                            <p class="font-mono text-xs font-bold text-[#1C352D]" lang-en="DRAG & DROP EXCEL / CSV OR CLICK TO BROWSE">DRAG & DROP EXCEL / CSV OR CLICK TO BROWSE</p>
+                            <p class="font-mono text-xs font-bold text-[#1C352D]" lang-ar="اسحب وأسقط ملف إكسيل / CSV أو اضغط للتصفح">اسحب وأسقط ملف إكسيل / CSV أو اضغط للتصفح</p>
+                            <p class="text-[11px] text-[#615E58]" lang-en="Supports .xlsx, .xls, .csv extensions. Raw data processing remains safely within your browser environment.">يدعم صيغ .xlsx, .xls, .csv. معالجة البيانات الخام تظل آمنة داخل بيئة متصفحك.</p>
+                        </div>
+                        <input type="file" id="excelFileHidden" accept=".xlsx, .xls, .csv" class="hidden">
+                    </div>
+
+                    <div class="bg-[#1C352D]/5 p-4 border border-[#1C352D]/20 flex justify-between items-center flex-wrap gap-2">
+                        <div class="font-mono text-xs">
+                            <p class="font-bold text-[#1C352D]" lang-en="Missing a valid structured template?">تفتقر إلى نموذج مهيكل جاهز؟</p>
+                            <p class="text-[11px] text-[#615E58]" lang-en="Download our compliant schema sheet layout.">قم بتحميل تخطيط ورقة المخطط المتوافقة لدينا.</p>
+                        </div>
+                        <button id="downloadTemplate" class="font-mono text-xs font-bold bg-[#1C352D] text-white px-3 py-2 hover:bg-[#ledger-green-light] cursor-pointer">
+                            <span lang-en="⬇ DOWNLOAD TEMPLATE">⬇ DOWNLOAD TEMPLATE</span>
+                            <span lang-ar="⬇ تحميل النموذج الجاهز">⬇ تحميل النموذج الجاهز</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-7">
+                    <div class="border-2 border-[#1C352D] bg-[#FDFBF7] p-4 min-h-[340px] flex flex-col justify-between shadow-[4px_4px_0px_0px_rgba(28,53,45,1)]">
+                        <div class="w-full overflow-x-auto">
+                            <div class="border-b border-[#D5CBB5] pb-2 mb-3 flex justify-between items-center">
+                                <span class="font-mono text-xs font-bold text-[#1C352D]" lang-en="PARSED INTERACTION SUMMARY PREVIEW">PARSED INTERACTION SUMMARY PREVIEW</span>
+                                <span class="font-mono text-xs font-bold text-[#1C352D]" lang-ar="معاينة ملخص البيانات التي تم تحليلها">معاينة ملخص البيانات التي تم تحليلها</span>
+                                <span id="rowCountBadge" class="font-mono text-[10px] bg-[#1C352D] text-[#FDFBF7] px-2 py-0.5 hidden">0 ROWS</span>
+                            </div>
+
+                            <div id="tableOutputWrapper" class="text-xs font-mono text-[#615E58]">
+                                <div class="text-center py-20 text-[#615E58]/60 space-y-2">
+                                    <p class="text-2xl">⏳</p>
+                                    <p lang-en="System waiting for file payload stream sequence...">System waiting for file payload stream sequence...</p>
+                                    <p lang-ar="النظام بانتظار تحميل دفق ملف البيانات المرسل...">النظام بانتظار تحميل دفق ملف البيانات المرسل...</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="parserLog" class="border-t border-[#D5CBB5] pt-3 mt-4 font-mono text-[10px] text-[#615E58] flex justify-between items-center">
+                            <span lang-en="PARSER ENGINE STATUS: IDLE">PARSER ENGINE STATUS: IDLE</span>
+                            <span lang-ar="حالة محرك المعالجة: خامل">حالة محرك المعالجة: خامل</span>
+                            <span>v1.2-LOCAL</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <section id="onboarding" class="max-w-7xl mx-auto px-4 lg:px-8 py-16 border-b border-[#D5CBB5]">
+            <div class="mb-12">
+                <span class="font-mono text-xs text-[#C5A059] font-bold" lang-en="Section III // Initial Intake Pipeline">Section III // Initial Intake Pipeline</span>
+                <span class="font-mono text-xs text-[#C5A059] font-bold" lang-ar="القسم الثالث // مسار الاستيعاب المبدئي">القسم الثالث // مسار الاستيعاب المبدئي</span>
+                <h2 class="font-heading text-3xl font-bold text-[#1C352D] mt-1" lang-en="Onboarding Mandate Procedure">Onboarding Mandate Procedure</h2>
+                <h2 class="font-heading text-3xl font-bold text-[#1C352D] mt-1" lang-ar="إجراءات تفويض التهيئة">إجراءات تفويض التهيئة</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 font-mono">
+                
+                <div class="bg-[#F4EFE6] p-4 border border-[#D5CBB5] relative">
+                    <div class="text-[10px] text-[#615E58] border-b border-[#D5CBB5] pb-2 mb-3 flex justify-between">
+                        <span lang-en="FIELD 01 OF 04">FIELD 01 OF 04</span>
+                        <span lang-ar="الحقل ١ من ٤">الحقل ١ من ٤</span>
+                        <span>[ REQD ]</span>
+                    </div>
+                    <h5 class="font-heading text-base font-bold text-[#1C352D] mb-2" lang-en="Secure Entity Vault creation">Secure Entity Vault creation</h5>
+                    <h5 class="font-heading text-base font-bold text-[#1C352D] mb-2" lang-ar="إنشاء خزنة المنشأة الآمنة">إنشاء خزنة المنشأة الآمنة</h5>
+                    <p class="text-[11px] text-[#615E58]" lang-en="Provision your dedicated regional corporate profile architecture workspace securely online.">قم بتهيئة مساحة عمل ملف التعريف الإقليمي المخصص لمؤسستك بشكل آمن عبر الإنترنت.</p>
+                </div>
+
+                <div class="bg-[#F4EFE6] p-4 border border-[#D5CBB5] relative">
+                    <div class="text-[10px] text-[#615E58] border-b border-[#D5CBB5] pb-2 mb-3 flex justify-between">
+                        <span lang-en="FIELD 02 OF 04">FIELD 02 OF 04</span>
+                        <span lang-ar="الحقل ٢ من ٤">الحقل ٢ من ٤</span>
+                        <span>[ REQD ]</span>
+                    </div>
+                    <h5 class="font-heading text-base font-bold text-[#1C352D] mb-2" lang-en="Data Transmission via Parser">Data Transmission via Parser</h5>
+                    <h5 class="font-heading text-base font-bold text-[#1C352D] mb-2" lang-ar="إرسال البيانات عبر المعالج">إرسال البيانات عبر المعالج</h5>
+                    <p class="text-[11px] text-[#615E58]" lang-en="Drop your bulk compliance spreadsheets directly inside the core dashboard or parse manually.">قم بإسقاط جداول بيانات الامتثال الجماعية مباشرة داخل لوحة التحكم أو عير الإدخال اليدوي.</p>
+                </div>
+
+                <div class="bg-[#F4EFE6] p-4 border border-[#D5CBB5] relative">
+                    <div class="text-[10px] text-[#615E58] border-b border-[#D5CBB5] pb-2 mb-3 flex justify-between">
+                        <span lang-en="FIELD 03 OF 04">FIELD 03 OF 04</span>
+                        <span lang-ar="الحقل ٣ من ٤">الحقل ٣ من ٤</span>
+                        <span>[ REQD ]</span>
+                    </div>
+                    <h5 class="font-heading text-base font-bold text-[#1C352D] mb-2" lang-en="Link Notification Webhooks">Link Notification Webhooks</h5>
+                    <h5 class="font-heading text-base font-bold text-[#1C352D] mb-2" lang-ar="ربط خطوط التنبيهات">ربط خطوط التنبيهات الفورية</h5>
+                    <p class="text-[11px] text-[#615E58]" lang-en="Designate primary operational lines and management phones for priority WhatsApp broadcast routing.">حدد أرقام الهواتف التشغيلية الأساسية والإدارية لتوجيه رسائل البث ذات الأولوية عبر واتساب.</p>
+                </div>
+
+                <div class="bg-[#F4EFE6] p-4 border border-[#D5CBB5] relative">
+                    <div class="text-[10px] text-[#615E58] border-b border-[#D5CBB5] pb-2 mb-3 flex justify-between">
+                        <span lang-en="FIELD 04 OF 04">FIELD 04 OF 04</span>
+                        <span lang-ar="الحقل ٤ من ٤">الحقل ٤ من ٤</span>
+                        <span>[ EXEC ]</span>
+                    </div>
+                    <h5 class="font-heading text-base font-bold text-[#1C352D] mb-2" lang-en="Continuous Archive Watch">Continuous Archive Watch</h5>
+                    <h5 class="font-heading text-base font-bold text-[#1C352D] mb-2" lang-ar="مراقبة الأرشيف المستمرة">مراقبة الأرشيف المستمرة</h5>
+                    <p class="text-[11px] text-[#615E58]" lang-en="System monitors data matrix boundaries 24/7, providing defensive risk reporting blocks automatically.">يراقب النظام مصفوفة البيانات على مدار الساعة طوال أيام الأسبوع، ويصدر تقارير دفاعية لحظر المخاطر تلقائياً.</p>
+                </div>
+
+            </div>
+        </section>
+
+        <section id="pricing" class="max-w-7xl mx-auto px-4 lg:px-8 py-16 border-b border-[#D5CBB5]">
+            <div class="mb-12 text-center">
+                <span class="font-mono text-xs uppercase tracking-widest text-[#A93226] font-bold" lang-en="FEE SCHEDULE // INVESTOR & ENTITY ROLES">FEE SCHEDULE // INVESTOR & ENTITY ROLES</span>
+                <span class="font-mono text-xs uppercase tracking-widest text-[#A93226] font-bold" lang-ar="جدول الرسوم // أدوار المستثمرين والمنشآت">جدول الرسوم // أدوار المستثمرين والمنشآت</span>
+                <h2 class="font-heading text-3xl font-bold text-[#1C352D] mt-2" lang-en="Transparent Compliance Protection Plans">Transparent Compliance Protection Plans</h2>
+                <h2 class="font-heading text-3xl font-bold text-[#1C352D] mt-2" lang-ar="خطط حماية الامتثال الشفافة">خطط حماية الامتثال الشفافة</h2>
+            </div>
+
+            <div class="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
+                
+                <div class="border-2 border-[#1C352D] bg-[#FDFBF7] p-8 relative flex flex-col justify-between">
+                    <div>
+                        <div class="font-mono text-xs text-[#C5A059] uppercase font-bold" lang-en="REGISTRATION ENTRY // 01">REGISTRATION ENTRY // 01</div>
+                        <div class="font-mono text-xs text-[#C5A059] uppercase font-bold" lang-ar="قيد التسجيل // ٠١</div>
+                        <h3 class="font-heading text-2xl font-bold text-[#1C352D] mt-2 mb-4" lang-en="Single Ledger Licence">Single Ledger Licence</h3>
+                        <h3 class="font-heading text-2xl font-bold text-[#1C352D] mt-2 mb-4" lang-ar="رخصة السجل المنفرد">رخصة السجل المنفرد</h3>
+                        
+                        <div class="font-mono text-3xl font-bold text-[#1C352D] mb-6">
+                            <span>AED 180</span><span class="text-xs text-[#615E58] font-normal"> / month</span>
+                        </div>
+
+                        <ul class="space-y-3 font-mono text-xs text-[#615E58] border-t border-[#D5CBB5] pt-4 mb-8">
+                            <li class="flex items-center gap-2">✔ <span lang-en="1 Core Trade License Profile">1 Core Trade License Profile</span><span lang-ar="ملف رخصة تجارية أساسية واحدة">ملف رخصة تجارية أساسية واحدة</span></li>
+                            <li class="flex items-center gap-2">✔ <span lang-en="Up to 50 active workforce files">Up to 50 active workforce files</span><span lang-ar="ما يصل إلى ٥٠ ملف عمالة نشط">ما يصل إلى ٥٠ ملف عمالة نشط</span></li>
+                            <li class="flex items-center gap-2">✔ <span lang-en="Standard WhatsApp alert routing">Standard WhatsApp alert routing</span><span lang-ar="توجيه تنبيهات الواتساب القياسية">توجيه تنبيهات الواتساب القياسية</span></li>
+                            <li class="flex items-center gap-2">✔ <span lang-en="In-browser Excel data upload access">In-browser Excel data upload access</span><span lang-ar="الوصول لرفع بيانات إكسيل عبر المتصفح">الوصول لرفع بيانات إكسيل عبر المتصفح</span></li>
+                        </ul>
+                    </div>
+                    
+                    <a href="#onboarding" class="block text-center font-mono text-xs font-bold border-2 border-[#1C352D] text-[#1C352D] bg-[#F4EFE6] py-3 hover:bg-[#1C352D] hover:text-white transition-colors">
+                        <span lang-en="ACQUIRE SINGLE ENTRY LICENSE">ACQUIRE SINGLE ENTRY LICENSE</span>
+                        <span lang-ar="الحصول على رخصة القيد المنفرد">الحصول على رخصة القيد المنفرد</span>
+                    </a>
+                </div>
+
+                <div class="border-2 border-[#1C352D] bg-[#F4EFE6] p-8 relative flex flex-col justify-between shadow-[6px_6px_0px_0px_rgba(28,53,45,1)]">
+                    <div class="absolute -top-3 right-4 bg-[#A93226] text-white font-mono text-[9px] font-bold px-2 py-0.5 uppercase tracking-wider">
+                        RECOMMENDED FOR GROUPS
+                    </div>
+                    <div>
+                        <div class="font-mono text-xs text-[#A93226] uppercase font-bold" lang-en="REGISTRATION ENTRY // 02">REGISTRATION ENTRY // 02</div>
+                        <div class="font-mono text-xs text-[#A93226] uppercase font-bold" lang-ar="قيد التسجيل // ٠٢</div>
+                        <h3 class="font-heading text-2xl font-bold text-[#1C352D] mt-2 mb-4" lang-en="Enterprise Group Portfolio">Enterprise Group Portfolio</h3>
+                        <h3 class="font-heading text-2xl font-bold text-[#1C352D] mt-2 mb-4" lang-ar="محفظة مجموعة الشركات">محفظة مجموعة الشركات</h3>
+                        
+                        <div class="font-mono text-3xl font-bold text-[#1C352D] mb-6">
+                            <span>AED 450</span><span class="text-xs text-[#615E58] font-normal"> / month</span>
+                        </div>
+
+                        <ul class="space-y-3 font-mono text-xs text-[#1C352D] border-t border-[#D5CBB5] pt-4 mb-8">
+                            <li class="flex items-center gap-2">✔ <span lang-en="Unlimited Trade Licences & Freezones">Unlimited Trade Licences & Freezones</span><span lang-ar="رخص تجارية ومناطق حرة غير محدودة">رخص تجارية ومناطق حرة غير محدودة</span></li>
+                            <li class="flex items-center gap-2">✔ <span lang-en="Unlimited Visa & Emirates ID trackers">Unlimited Visa & Emirates ID trackers</span><span lang-ar="متتبعات تأشيرات وهوية إماراتية غير محدودة">متتبعات تأشيرات وهوية إماراتية غير محدودة</span></li>
+                            <li class="flex items-center gap-2">✔ <span lang-en="Priority multi-number alert loops">Priority multi-number alert loops</span><span lang-ar="حلقات تنبيهية ذات أولوية لأرقام متعددة">حلقات تنبيهية ذات أولوية لأرقام متعددة</span></li>
+                            <li class="flex items-center gap-2">✔ <span class="font-bold text-[#A93226]" lang-en="Automated background API parsing calls">Automated background API parsing calls</span><span class="font-bold text-[#A93226]" lang-ar="طلبات معالجة برمجية خلفية مؤتمتة">طلبات معالجة برمجية خلفية مؤتمتة</span></li>
+                        </ul>
+                    </div>
+                    
+                    <a href="#onboarding" class="block text-center font-mono text-xs font-bold bg-[#1C352D] text-white py-3 hover:bg-[#ledger-green-light] transition-colors shadow-[2px_2px_0px_0px_#C5A059]">
+                        <span lang-en="COMMENCE GROUP PORTFOLIO FILE">COMMENCE GROUP PORTFOLIO FILE</span>
+                        <span lang-ar="البدء في إنشاء ملف مجموعة الشركات">البدء في إنشاء ملف مجموعة الشركات</span>
+                    </a>
+                </div>
+
+            </div>
+        </section>
+
+        <section class="max-w-7xl mx-auto px-4 lg:px-8 py-20 text-center relative">
+            <div class="bg-[#1C352D] text-[#FDFBF7] p-8 md:p-12 dossier-border relative overflow-hidden">
+                <div class="max-w-2xl mx-auto space-y-6">
+                    <span class="font-mono text-xs text-[#C5A059] tracking-widest font-bold block" lang-en="// REGULATORY RECOURSE IMMUNITY">// REGULATORY RECOURSE IMMUNITY</span>
+                    <span class="font-mono text-xs text-[#C5A059] tracking-widest font-bold block" lang-ar="// حصانة ضد الغرامات التنظيمية">// حصانة ضد الغرامات التنظيمية</span>
+                    
+                    <h2 class="font-heading text-3xl sm:text-4xl font-bold leading-tight">
+                        <span block-lang-en>Lock down your corporate structural integrity indices today.</span>
+                        <span block-lang-ar>قم بتأمين مؤشرات النزاهة الهيكلية لشركتك اليوم.</span>
+                    </h2>
+                    
+                    <p class="font-mono text-xs text-[#D5CBB5] max-w-lg mx-auto leading-relaxed">
+                        <span lang-en="Do not wait for standard ministerial fine evaluation logs to catch operational blindspots out of sync. Secure active ledger tracking deployments instantly.">لا تنتظر حتى ترصد سجلات تقييم الغرامات الوزارية الثغرات التشغيلية غير المتزامنة. أمن عمليات تتبع السجل النشط فوراً.</span>
+                    </p>
+                    
+                    <div class="pt-4">
+                        <a href="#onboarding" class="inline-block bg-[#C5A059] text-[#1C352D] font-mono text-xs font-bold px-8 py-4 border border-[#C5A059] hover:bg-[#FDFBF7] hover:text-[#1C352D] transition-colors">
+                            <span lang-en="INITIATE COMPLIANCE DEPLOYMENT PROCEDURE">INITIATE COMPLIANCE DEPLOYMENT PROCEDURE</span>
+                            <span lang-ar="بدء إجراءات نشر نظام الامتثال">بدء إجراءات نشر نظام الامتثال</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-[#1C352D] text-[#D5CBB5] border-t-4 border-[#C5A059] px-4 lg:px-8 py-12 font-mono text-xs">
+        <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
+            
+            <div class="space-y-3">
+                <p class="text-[#FDFBF7] font-bold text-sm tracking-wide">VALIDUAE CORPORATE DOSSIERS</p>
+                <p class="text-[11px] text-[#D5CBB5]/70 leading-relaxed" lang-en="Autonomous corporate compliance engine operating tracking matrix models for standard legal filings across Dubai, Abu Dhabi, and sovereign Economic Zones.">محرك امتثال مؤسسي مستقل يقوم بتشغيل نماذج مصفوفة التتبع للملفات القانونية القياسية عبر دبي، أبوظبي، والمناطق الاقتصادية السيادية.</p>
+            </div>
+            
+            <div class="space-y-2">
+                <p class="text-[#FDFBF7] font-bold text-xs" lang-en="COMPLIANCE INDEX LOGS">سجلات مؤشر الامتثال</p>
+                <div class="grid grid-cols-2 gap-2 text-[11px] text-[#D5CBB5]/80">
+                    <a href="#clauses" class="hover:underline">➔ Clause Ledgers</a>
+                    <a href="#dossier-coverage" class="hover:underline">➔ Tracked Units</a>
+                    <a href="#excel-sandbox" class="hover:underline">➔ Core Parser Sandbox</a>
+                    <a href="#pricing" class="hover:underline">➔ Rate Structures</a>
+                </div>
+            </div>
+
+            <div class="space-y-2 text-right rtl:text-left text-[11px] text-[#D5CBB5]/60">
+                <p class="text-[#FDFBF7] font-bold text-xs">OFFICIAL DISCHARGE STAMP</p>
+                <p lang-en="REF ID: V-UAE-2026-V1">REF ID: V-UAE-2026-V1</p>
+                <p>© 2026 ValidUAE. All corporate execution mandates preserved globally.</p>
+            </div>
+
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // --- 1. LANGUAGE TOGGLE AND LOCALIZATION SYSTEM ---
+            const langToggleBtn = document.getElementById('langToggle');
+            const htmlNode = document.documentElement;
+
+            langToggleBtn.addEventListener('click', () => {
+                const currentDir = htmlNode.getAttribute('dir');
+                if (currentDir === 'ltr') {
+                    // Switch to Arabic (RTL)
+                    htmlNode.setAttribute('dir', 'rtl');
+                    htmlNode.setAttribute('lang', 'ar');
+                    localStorage.setItem('validUaeLang', 'ar');
+                } else {
+                    // Switch to English (LTR)
+                    htmlNode.setAttribute('dir', 'ltr');
+                    htmlNode.setAttribute('lang', 'en');
+                    localStorage.setItem('validUaeLang', 'en');
+                }
+                // Re-evaluate current dynamic preview text state if data inside table exists
+                if(window.lastParsedData) {
+                    renderParsedTable(window.lastParsedData);
+                }
+            });
+
+            // Persist Language Choice Locally
+            const savedLanguage = localStorage.getItem('validUaeLang');
+            if (savedLanguage === 'ar') {
+                htmlNode.setAttribute('dir', 'rtl');
+                htmlNode.setAttribute('lang', 'ar');
+            }
+
+
+            // --- 2. EXCEL COMPLIANCE TEMPLATE GENERATION LOGIC ---
+            const downloadBtn = document.getElementById('downloadTemplate');
+            downloadBtn.addEventListener('click', () => {
+                // Generate safe mock structure schema rows
+                const schemaData = [
+                    ["Document Name", "Reference Code", "Expiration Date", "Contact Representative"],
+                    ["Mainland Trade License", "TL-88219-A", "2026-08-15", "+971501112222"],
+                    ["Establishment Card", "EC-9931-X", "2026-05-20", "+971523334444"],
+                    ["PRO Emirates ID", "EID-784-1985-XXXX", "2029-12-01", "+971565556666"],
+                    ["Freezone Operational Visa", "V-DXB-4431", "2026-06-25", "+971509998888"]
+                ];
+
+                const workbook = XLSX.utils.book_new();
+                const worksheet = XLSX.utils.aoa_to_sheet(schemaData);
+                XLSX.utils.book_append_sheet(workbook, worksheet, "Compliance Records Schema");
+                
+                // Write File Payload Output to client download pipeline
+                XLSX.writeFile(workbook, "ValidUAE_Compliance_Template.xlsx");
+            });
+
+
+            // --- 3. EXCEL / CSV DRAG-AND-DROP IN-BROWSER PARSER ENGINE ---
+            const dropZone = document.getElementById('dropZone');
+            const fileInputHidden = document.getElementById('excelFileHidden');
+            const tableOutputWrapper = document.getElementById('tableOutputWrapper');
+            const rowCountBadge = document.getElementById('rowCountBadge');
+            const parserLog = document.getElementById('parserLog');
+
+            // Wire trigger click path
+            dropZone.addEventListener('click', () => fileInputHidden.click());
+
+            // Listen for structural state drag shifts
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    dropZone.classList.add('drag-over');
+                }, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    dropZone.classList.remove('drag-over');
+                }, false);
+            });
+
+            // Intercept Drop Event payload execution
+            dropZone.addEventListener('drop', (e) => {
+                const dataTransfer = e.dataTransfer;
+                const fileList = dataTransfer.files;
+                if (fileList.length > 0) {
+                    processInputFile(fileList[0]);
+                }
+            });
+
+            // Standard fallback structural file input monitor alternative
+            fileInputHidden.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    processInputFile(e.target.files[0]);
+                }
+            });
+
+            // Master binary data array extraction framework routine
+            function processInputFile(file) {
+                updateParserLogStatus(`PARSING FILE: ${file.name.toUpperCase()}`, true);
+                
+                const fileReader = new FileReader();
+                fileReader.onload = function(e) {
+                    try {
+                        const rawBinaryString = e.target.result;
+                        const workbookPayload = XLSX.read(rawBinaryString, { type: 'binary', cellDates: true });
+                        
+                        // Select target primary sheet focus sheet array context boundary
+                        const workingSheetName = workbookPayload.SheetNames[0];
+                        const baseWorksheet = workbookPayload.Sheets[workingSheetName];
+                        
+                        // Transform to operational structured matrix grid maps
+                        const jsonMatrix = XLSX.utils.sheet_to_json(baseWorksheet, { header: 1 });
+                        
+                        if(jsonMatrix.length <= 1) {
+                            throw new Error("EMPTY_DATA_MATRIX");
+                        }
+
+                        window.lastParsedData = jsonMatrix;
+                        renderParsedTable(jsonMatrix);
+                        updateParserLogStatus(`SUCCESSFULLY PARSED ${jsonMatrix.length - 1} LAUNCHED ENTRIES`, false);
+                        
+                    } catch (error) {
+                        console.error(error);
+                        renderErrorState();
+                        updateParserLogStatus("EXECUTION FAILURE // CRITICAL STRUCTURE ERROR", false, true);
+                    }
+                };
+
+                fileReader.readAsBinaryString(file);
+            }
+
+            // Real-time UI rendering template function matrix outputs
+            function renderParsedTable(matrixData) {
+                const currentLang = htmlNode.getAttribute('lang') || 'en';
+                const headers = matrixData[0];
+                const numericalDataRows = matrixData.slice(1);
+
+                // Update Row Badge element metric counts
+                rowCountBadge.innerText = `${numericalDataRows.length} RECORDS`;
+                rowCountBadge.classList.remove('hidden');
+
+                let generatedHtmlOutput = `<table class="w-full text-left rtl:text-right border-collapse border border-[#D5CBB5]">`;
+                
+                // Construct Structural Header Node Block Row HTML layout
+                generatedHtmlOutput += `<thead class="bg-[#1C352D] text-[#FDFBF7] text-[11px]"><tr>`;
+                headers.forEach(headerName => {
+                    generatedHtmlOutput += `<th class="p-2 border border-[#1C352D]">${headerName || 'Column'}</th>`;
+                });
+                // Dynamic Status calculated assessment header target tracking injection column
+                generatedHtmlOutput += `<th class="p-2 border border-[#1C352D]">`;
+                generatedHtmlOutput += currentLang === 'en' ? 'Calculated Threat Status' : 'حالة التهديد المحسوبة';
+                generatedHtmlOutput += `</th></tr></thead><tbody>`;
+
+                // Loop payload data mapping context values row parameters
+                numericalDataRows.forEach(row => {
+                    if (row.length === 0) return; // Skip spacing buffer
+                    
+                    generatedHtmlOutput += `<tr class="hover:bg-[#F4EFE6]/70 transition-colors border-b border-[#D5CBB5]">`;
+                    
+                    let computedRowStatus = "SECURE"; 
+                    
+                    row.forEach(cellValue => {
+                        let displayValue = cellValue;
+                        
+                        // If SheetJS extracted a genuine Date object or string looks like date structure mapping standard criteria
+                        if (cellValue instanceof Date) {
+                            displayValue = cellValue.toISOString().split('T')[0];
+                            computedRowStatus = evaluateExpiryStatus(cellValue);
+                        } else if (typeof cellValue === 'string' && isDateStringPattern(cellValue)) {
+                            computedRowStatus = evaluateExpiryStatus(new Date(cellValue));
+                        }
+                        
+                        generatedHtmlOutput += `<td class="p-2">${displayValue === undefined ? '' : displayValue}</td>`;
+                    });
+
+                    // Dynamic Badges Rendering parameters definitions
+                    let badgeStylingClasses = "bg-[#1C352D]/10 text-[#1C352D]";
+                    let localizedStatusLabel = currentLang === 'en' ? 'SECURE' : 'آمن';
+
+                    if (computedRowStatus === "EXPIRED") {
+                        badgeStylingClasses = "bg-[#A93226]/10 text-[#A93226] font-bold";
+                        localizedStatusLabel = currentLang === 'en' ? 'EXPIRED' : 'منتهية';
+                    } else if (computedRowStatus === "RENEWAL_DUE") {
+                        badgeStylingClasses = "bg-[#C5A059]/20 text-[#966E2E] font-bold";
+                        localizedStatusLabel = currentLang === 'en' ? 'RENEWAL DUE' : 'يستحق التجديد';
+                    }
+
+                    generatedHtmlOutput += `<td class="p-2 font-bold"><span class="px-1.5 py-0.5 text-[10px] ${badgeStylingClasses}">${localizedStatusLabel}</span></td>`;
+                    generatedHtmlOutput += `</tr>`;
+                });
+
+                generatedHtmlOutput += `</tbody></table>`;
+                tableOutputWrapper.innerHTML = generatedHtmlOutput;
+            }
+
+            // Simple regular expressions validator to evaluate if text fits arbitrary tracking targets
+            function isDateStringPattern(stringVal) {
+                const dateRegex = /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/; // YYYY-MM-DD standard format options
+                return dateRegex.test(stringVal.trim());
+            }
+
+            // Evaluate data ranges maps relative to anchor parameter point (June 2026 context)
+            function evaluateExpiryStatus(targetDateObj) {
+                if (isNaN(targetDateObj.getTime())) return "SECURE";
+                
+                // Establish current runtime temporal context anchor boundary
+                const systemAnchorCurrentTime = new Date('2026-06-17');
+                const differenceTimeMs = targetDateObj.getTime() - systemAnchorCurrentTime.getTime();
+                const deltaDaysRemaining = Math.ceil(differenceTimeMs / (1000 * 60 * 60 * 24));
+
+                if (deltaDaysRemaining < 0) {
+                    return "EXPIRED";
+                } else if (deltaDaysRemaining <= 30) {
+                    return "RENEWAL_DUE";
+                }
+                return "SECURE";
+            }
+
+            function renderErrorState() {
+                const currentLang = htmlNode.getAttribute('lang') || 'en';
+                tableOutputWrapper.innerHTML = `
+                    <div class="text-center py-20 text-[#A93226] space-y-2">
+                        <p class="text-2xl">⚠️</p>
+                        <p class="font-bold">${currentLang === 'en' ? 'FILE ERROR DETECTED' : 'تم اكتشاف خطأ في الملف'}</p>
+                        <p class="text-xs">${currentLang === 'en' ? 'The system failed to extract readable table cells. Use our official layout configuration schema template.' : 'فشل النظام في استخراج خلايا جدول مقروءة. يرجى استخدام نموذج تخطيط الهيكل الرسمي لدينا.'}</p>
+                    </div>
+                `;
+            }
+
+            function updateParserLogStatus(messageStr, isActiveAnimation = false, isError = false) {
+                parserLog.innerHTML = `<span class="${isError ? 'text-[#A93226] font-bold' : ''} ${isActiveAnimation ? 'animate-pulse' : ''}">ENGINE STATUS: ${messageStr}</span><span>v1.2-LOCAL</span>`;
+            }
+        });
+    </script>
+</body>
+</html>
